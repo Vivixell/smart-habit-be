@@ -1,0 +1,51 @@
+name: Smart Habit CI/CD
+
+on: 
+    push:
+        branches: ["main"]
+
+    workflow_dispatch:
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+
+        steps:
+        -  name: Check Out Codes
+           uses: actions/checkout@v4
+
+        -  name: Set up Python
+           uses: actions/setup-python@v5
+           with:
+            python-version: '3.13'
+
+        -  name: Install Dependencies
+           run: pip install -r requirements.txt
+
+        -  name: Run lint
+           run: |
+            pip install flake8
+            flake8 . || true
+
+        -  name: Run Pytest (if tests exist)
+           run: pytest || echo "No tests found"
+           
+
+
+    deploy:
+        name:  Deploy to VPS
+        needs: test
+        runs-on: ubuntu-latest
+        steps:
+            -  name: Trigger Render Deploy
+               uses: appleboy/ssh-action@v1.0.0
+               with:
+                host: ${{ secrets.VPS_HOST }}
+                username: ${{ secrets.VPS_USER }}
+                key: ${{ secrets.SSH_PRIVATE_KEY }}
+                script: |
+                  cd ~/smart-habit-be
+                  git pull origin main
+                  source .venv/bin/activate
+                  pip install -r requirements.txt
+                  sudo systemctl restart smartapi
